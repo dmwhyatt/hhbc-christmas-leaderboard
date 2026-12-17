@@ -60,7 +60,8 @@
     if (DEMO) return demo.post(body);
     // No Content-Type header → sent as text/plain, which Apps Script accepts without a CORS preflight.
     const res = await fetch(API, { method: 'POST', body: JSON.stringify(body), redirect: 'follow' });
-    return res.json();
+    const text = await res.text();
+    try { return JSON.parse(text); } catch { return { ok: false, error: 'The leaderboard had a problem saving that. Please try again in a moment.' }; }
   }
 
   // ---------- aggregate ----------

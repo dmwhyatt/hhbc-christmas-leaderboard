@@ -66,39 +66,44 @@ function setupLeaderboard() {
 }
 
 function doGet(e) {
-  const action = (e && e.parameter && e.parameter.action) || 'data';
-  if (action !== 'data') return json_({ ok: false, error: 'Unknown action' });
-  return json_({
-    ok: true,
-    challenge: CHALLENGE,
-    squads: SQUADS,
-    activities: ACTIVITIES,
-    needsCode: !!clubCode_(),
-    roster: readRoster_(),
-    entries: readEntries_(),
-    generatedAt: new Date().toISOString(),
-  });
+  try {
+    const action = (e && e.parameter && e.parameter.action) || 'data';
+    if (action !== 'data') return json_({ ok: false, error: 'Unknown action' });
+    return json_({
+      ok: true,
+      challenge: CHALLENGE,
+      squads: SQUADS,
+      activities: ACTIVITIES,
+      needsCode: !!clubCode_(),
+      roster: readRoster_(),
+      entries: readEntries_(),
+      generatedAt: new Date().toISOString(),
+    });
+  } catch (err) {
+    console.error(err);
+    return json_({ ok: false, error: 'The leaderboard is busy. Please try again in a moment.' });
+  }
 }
 
 function doPost(e) {
-  let body;
   try {
-    body = JSON.parse(e.postData.contents);
-  } catch (err) {
-    return json_({ ok: false, error: 'Bad request' });
-  }
-  const code = clubCode_();
-  if (code && String(body.code || '').trim().toLowerCase() !== code.toLowerCase()) {
-    return json_({ ok: false, error: 'Wrong club code', badCode: true });
-  }
-  const lock = LockService.getScriptLock();
-  lock.waitLock(10000);
-  try {
+    let body;
+    try {
+      body = JSON.parse(e.postData.contents);
+    } catch (err) {
+      return json_({ ok: false, error: 'Bad request' });
+    }
+    const code = clubCode_();
+    if (code && String(body.code || '').trim().toLowerCase() !== code.toLowerCase()) {
+      return json_({ ok: false, error: 'Wrong club code', badCode: true });
+    }
+    // appendRow is atomic, so adding needs no lock (a lock here jammed under load).
     if (body.action === 'add') return json_(addEntry_(body));
     if (body.action === 'delete') return json_(deleteEntry_(body));
     return json_({ ok: false, error: 'Unknown action' });
-  } finally {
-    lock.releaseLock();
+  } catch (err) {
+    console.error(err);
+    return json_({ ok: false, error: 'The leaderboard is busy. Please try again in a moment.' });
   }
 }
 
@@ -137,16 +142,24 @@ function addEntry_(b) {
 }
 
 function deleteEntry_(b) {
-  const sheet = logSheet_();
-  const values = sheet.getDataRange().getValues();
-  for (let i = values.length - 1; i >= 1; i--) {
-    if (String(values[i][0]) === String(b.id)) {
-      if (!b.token || String(values[i][11]) !== String(b.token)) return { ok: false, error: 'You can only delete entries made on this device' };
+  // Deleting shifts rows, so take a short lock and re-check the row just before deleting.
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) return { ok: false, error: 'The leaderboard is busy. Please try again in a moment.' };
+  try {
+    const sheet = logSheet_();
+    const ids = sheet.getRange(1, 1, sheet.getLastRow(), 1).getValues();
+    for (let i = ids.length - 1; i >= 1; i--) {
+      if (String(ids[i][0]) !== String(b.id)) continue;
+      const row = sheet.getRange(i + 1, 1, 1, LOG_HEADERS.length).getValues()[0];
+      if (String(row[0]) !== String(b.id)) return { ok: false, error: 'The leaderboard is busy. Please try again in a moment.' };
+      if (!b.token || String(row[11]) !== String(b.token)) return { ok: false, error: 'You can only delete entries made on this device' };
       sheet.deleteRow(i + 1);
       return { ok: true };
     }
+    return { ok: false, error: 'Entry not found' };
+  } finally {
+    lock.releaseLock();
   }
-  return { ok: false, error: 'Entry not found' };
 }
 
 function readRoster_() {
@@ -184,11 +197,13 @@ function logSheet_() {
 }
 
 /** The club sheet: opened by URL in a standalone project, or the bound sheet if pasted into one. */
+let ssCache_ = null;
 function ss_() {
-  if (SHEET_URL) return SpreadsheetApp.openByUrl(SHEET_URL);
+  if (ssCache_) return ssCache_; // open the (large) club sheet once per request
+  if (SHEET_URL) return (ssCache_ = SpreadsheetApp.openByUrl(SHEET_URL));
   const active = SpreadsheetApp.getActiveSpreadsheet();
   if (!active) throw new Error('Set SHEET_URL at the top of the script to the club sheet URL');
-  return active;
+  return (ssCache_ = active);
 }
 
 /** Optional: set a Script Property CLUB_CODE (Project Settings → Script properties) to require a code. */
