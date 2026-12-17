@@ -11,7 +11,7 @@ A festive training leaderboard for Hughes Hall Boat Club. Rowers log water, erg,
 | Gym / Circuits / HIIT | 1 min = 150 erg m |
 | Yoga / Pilates / Mobility | 1 min = 50 erg m |
 
-The challenge runs **17 Dec 2026 to 16 Jan 2027**. The site shows an individual leaderboard (filterable by squad), a squad table ranked by average per rower, fun awards (Elf of the day, Erg monster, Christmas Day heroes…) and a feed of recent sessions.
+The challenge runs **17 Dec 2026 to 16 Jan 2027**. Rowers can backdate sessions (any past date), but not log future ones or anything after 16 Jan. The site shows an individual leaderboard (filterable by squad), a squad table ranked by average per rower, fun awards (Elf of the day, Erg monster, Christmas Day heroes…) and a feed of recent sessions.
 
 - **Site:** static HTML/CSS/JS, hosted on GitHub Pages.
 - **Data:** two tabs in the club Google Sheet (`Xmas Roster`, `Xmas Log`), read and written by a small standalone Apps Script web app (`apps-script/Code.gs`). It touches no other tab and is separate from any script already on the sheet.

@@ -113,7 +113,8 @@ function addEntry_(b) {
   const date = String(b.date || '');
   const today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { ok: false, error: 'Bad date' };
-  if (date < CHALLENGE.start || date > CHALLENGE.end) return { ok: false, error: 'Date is outside the challenge (' + CHALLENGE.start + ' to ' + CHALLENGE.end + ')' };
+  // Backdating is allowed (any past date); only future dates and dates after the challenge ends are rejected.
+  if (date > CHALLENGE.end) return { ok: false, error: 'The challenge ended on ' + CHALLENGE.end };
   if (date > today) return { ok: false, error: "You can't log training in the future!" };
 
   const amount = Math.round(Number(b.amount));

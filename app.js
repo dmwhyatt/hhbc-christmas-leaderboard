@@ -272,8 +272,8 @@
     const date = $('f-date');
     const today = todayLondon();
     const max = today < d.challenge.end ? today : d.challenge.end;
-    date.min = d.challenge.start; date.max = max;
-    if (!date.value || date.value > max || date.value < d.challenge.start) date.value = max < d.challenge.start ? d.challenge.start : max;
+    date.removeAttribute('min'); date.max = max; // backdating allowed, no future dates
+    if (!date.value || date.value > max) date.value = max;
 
     $('f-code-wrap').hidden = !(d.needsCode && !localStorage.getItem(LS.code));
     updateUnit();
