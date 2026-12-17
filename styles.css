@@ -177,3 +177,16 @@ input:focus, select:focus { outline: 3px solid rgba(217,165,32,.45); border-colo
 @keyframes shimmer { to { background-position: -200% 0; } }
 
 @media (prefers-reduced-motion: reduce) { #snow { display: none; } .skeleton { animation: none; } }
+
+/* How it works */
+.hero-row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; }
+.about-btn { background: rgba(255,255,255,.12); color: #fff; border: 1px solid rgba(255,255,255,.3); }
+.about-btn:hover { background: rgba(255,255,255,.2); }
+dialog#about { border: 0; border-radius: 18px; padding: 0; width: min(520px, calc(100% - 24px)); max-height: calc(100% - 24px); box-shadow: 0 20px 60px rgba(0,0,0,.35); color: var(--ink); }
+dialog#about::backdrop { background: rgba(8, 30, 22, .6); }
+.about-body { padding: 22px 22px 20px; border-top: 6px solid var(--berry); }
+.about-body .eyebrow { color: var(--berry); }
+.about-body h2 { margin: 0 0 10px; font-family: Georgia, "Times New Roman", serif; font-size: 24px; line-height: 1.15; }
+.about-body p { margin: 0 0 10px; }
+.about-body ul { margin: 0 0 18px; padding-left: 18px; display: grid; gap: 6px; }
+.about-body .btn { width: 100%; }

@@ -16,7 +16,10 @@
       <p class="eyebrow">Hughes Hall Boat Club</p>
       <h1>Christmas Leaderboard <span aria-hidden="true">🎄</span></h1>
       <p class="sub" id="sub">Erg-equivalent metres · loading…</p>
-      <div class="chips" id="countdown"></div>
+      <div class="hero-row">
+        <div class="chips" id="countdown"></div>
+        <button type="button" class="btn about-btn small" id="open-about">ⓘ How it works</button>
+      </div>
     </div>
   </header>
 
@@ -103,6 +106,22 @@
       <p class="small">Got something wrong? Delete it from <em>Recent</em> on the device you logged it on, or ask a captain to fix it in the club sheet.</p>
     </section>
   </main>
+
+  <dialog id="about" aria-labelledby="about-title">
+    <div class="about-body">
+      <p class="eyebrow">Hughes Hall Boat Club</p>
+      <h2 id="about-title">Welcome to the Christmas Leaderboard 🎄</h2>
+      <p>We're tracking everyone's training from after <strong>Christmas Head</strong> (<span id="about-start">6 Dec</span>) to the start of the <strong>Lent trial period</strong> (<span id="about-end">16 Jan</span>). Keep the fitness ticking over through the break, and see who's putting the work in!</p>
+      <ul>
+        <li><strong>Log every session:</strong> water, erg, run, bike, swim, gym, yoga or skiing.</li>
+        <li><strong>Everything counts in erg metres,</strong> using the same conversion as the UT2 sheet: run ×2, bike ÷2. Gym, mobility and skiing count by the minute.</li>
+        <li><strong>Forgot to log something?</strong> You can backdate to <span class="about-start-2">6 Dec</span>, but you can't log the future 😉</li>
+        <li><strong>Squads</strong> are ranked by average per rower, so every session helps your squad.</li>
+        <li><strong>Made a mistake?</strong> Delete it from the <em>Recent</em> tab on the same phone, or ask a captain.</li>
+      </ul>
+      <button type="button" class="btn primary" id="close-about" autofocus>Let's go! 🚣</button>
+    </div>
+  </dialog>
 
   <footer class="wrap foot">
     <p>Merry Christmas from HHBC 🎅 · <span id="updated"></span> · <button type="button" class="linkish" id="refresh">Refresh</button></p>

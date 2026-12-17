@@ -3,7 +3,8 @@
  *
  * Run it as its OWN Apps Script project (script.google.com → New project), so it
  * can't clash with any script already attached to the club sheet:
- *   1. Paste the club sheet's URL into SHEET_URL below.
+ *   1. Project Settings → Script properties → add SHEET_URL = the club sheet's URL
+ *      (so you can paste in a new version of this file without re-editing it).
  *   2. Run setupLeaderboard() once (creates the two tabs, asks for permission).
  *   3. Deploy → New deployment → Web app (Execute as: Me, Who has access: Anyone).
  *   4. Copy the /exec URL into the site's config.js.
@@ -12,7 +13,8 @@
  * spreadsheet is touched.
  */
 
-// Paste the club Google Sheet's URL here (only in your Apps Script copy; don't commit it).
+// Optional: the club sheet URL. Better: set it as the SHEET_URL Script property (see above),
+// so pasting in a new version of this file doesn't need editing.
 const SHEET_URL = '';
 
 const ROSTER_TAB = 'Xmas Roster';
@@ -21,8 +23,8 @@ const TZ = 'Europe/London';
 
 const CHALLENGE = {
   title: 'HHBC Christmas Leaderboard',
-  start: '2026-12-17',
-  end: '2027-01-16',
+  start: '2026-12-06', // after Christmas Head
+  end: '2027-01-16',   // start of the Lent trial period
   earliest: '2026-12-06', // sessions can be backdated to this date, but no earlier
 };
 
@@ -38,7 +40,12 @@ const ACTIVITIES = [
   { id: 'swim',  label: 'Swim',                 emoji: '🏊', unit: 'm',   factor: 4 },
   { id: 'gym',   label: 'Gym / Circuits / HIIT', emoji: '🏋️', unit: 'min', factor: 150 },
   { id: 'mobility', label: 'Yoga / Pilates / Mobility', emoji: '🧘', unit: 'min', factor: 50 },
+  // Time on the slopes, lifts and queues included: half the gym rate (2 h ≈ 9 erg km).
+  { id: 'ski',   label: 'Skiing / Snowboarding', emoji: '⛷️', unit: 'min', factor: 75 },
 ];
+
+const CACHE_KEY = 'xmas-data-v1';
+const CACHE_SECONDS = 300; // rebuilt on every add/delete; captains' direct sheet edits show within 5 min
 
 const LIMITS = { m: 100000, min: 600 }; // max per single session
 const LOG_HEADERS = ['ID', 'Logged at', 'Date', 'Name', 'Squad', 'Activity', 'Amount', 'Unit', 'Minutes', 'Points (erg m)', 'Note', 'Token'];
@@ -69,16 +76,7 @@ function doGet(e) {
   try {
     const action = (e && e.parameter && e.parameter.action) || 'data';
     if (action !== 'data') return json_({ ok: false, error: 'Unknown action' });
-    return json_({
-      ok: true,
-      challenge: CHALLENGE,
-      squads: SQUADS,
-      activities: ACTIVITIES,
-      needsCode: !!clubCode_(),
-      roster: readRoster_(),
-      entries: readEntries_(),
-      generatedAt: new Date().toISOString(),
-    });
+    return ContentService.createTextOutput(cachedData_()).setMimeType(ContentService.MimeType.JSON);
   } catch (err) {
     console.error(err);
     return json_({ ok: false, error: 'The leaderboard is busy. Please try again in a moment.' });
@@ -138,6 +136,7 @@ function addEntry_(b) {
 
   const sheet = logSheet_();
   sheet.appendRow([id, new Date(), date, name, rosterMap[name], act.id, amount, act.unit, minutes, points, note, token]);
+  rebuildCache_();
   return { ok: true, entry: { id, date, name, squad: rosterMap[name], activity: act.id, amount, unit: act.unit, minutes, points, note }, token };
 }
 
@@ -154,6 +153,7 @@ function deleteEntry_(b) {
       if (String(row[0]) !== String(b.id)) return { ok: false, error: 'The leaderboard is busy. Please try again in a moment.' };
       if (!b.token || String(row[11]) !== String(b.token)) return { ok: false, error: 'You can only delete entries made on this device' };
       sheet.deleteRow(i + 1);
+      rebuildCache_();
       return { ok: true };
     }
     return { ok: false, error: 'Entry not found' };
@@ -200,10 +200,54 @@ function logSheet_() {
 let ssCache_ = null;
 function ss_() {
   if (ssCache_) return ssCache_; // open the (large) club sheet once per request
-  if (SHEET_URL) return (ssCache_ = SpreadsheetApp.openByUrl(SHEET_URL));
+  const url = SHEET_URL || PropertiesService.getScriptProperties().getProperty('SHEET_URL');
+  if (url) return (ssCache_ = SpreadsheetApp.openByUrl(url));
   const active = SpreadsheetApp.getActiveSpreadsheet();
   if (!active) throw new Error('Set SHEET_URL at the top of the script to the club sheet URL');
   return (ssCache_ = active);
+}
+
+// ---------- cache: serves the leaderboard without opening the big club sheet ----------
+function buildData_() {
+  return JSON.stringify({
+    ok: true,
+    challenge: CHALLENGE,
+    squads: SQUADS,
+    activities: ACTIVITIES,
+    needsCode: !!clubCode_(),
+    roster: readRoster_(),
+    entries: readEntries_(),
+    generatedAt: new Date().toISOString(),
+  });
+}
+
+function cachedData_() {
+  const cache = CacheService.getScriptCache();
+  const n = Number(cache.get(CACHE_KEY));
+  if (n > 0) {
+    const keys = [];
+    for (let i = 0; i < n; i++) keys.push(CACHE_KEY + '_' + i);
+    const parts = cache.getAll(keys);
+    if (keys.every(k => parts[k] != null)) return keys.map(k => parts[k]).join('');
+  }
+  return rebuildCache_();
+}
+
+/** Cache values are capped at 100 KB, so store the JSON in chunks. */
+function rebuildCache_() {
+  const text = buildData_();
+  try {
+    const cache = CacheService.getScriptCache();
+    const size = 25000; // characters; ≤ 100 KB even if every character is 4 bytes
+    const chunks = {};
+    let n = 0;
+    for (let i = 0; i < text.length; i += size) chunks[CACHE_KEY + '_' + (n++)] = text.slice(i, i + size);
+    cache.putAll(chunks, CACHE_SECONDS);
+    cache.put(CACHE_KEY, String(n), CACHE_SECONDS);
+  } catch (err) {
+    console.error(err); // caching is best-effort
+  }
+  return text;
 }
 
 /** Optional: set a Script Property CLUB_CODE (Project Settings → Script properties) to require a code. */

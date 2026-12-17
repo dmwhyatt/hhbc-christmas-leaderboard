@@ -6,7 +6,7 @@
   const DEMO = !API || params.has('demo');
 
   const SQUAD_KEY = { 'Novice Men': 'nm', 'Senior Men': 'sm', 'Novice Women': 'nw', 'Senior Women': 'sw' };
-  const LS = { code: 'hhbc-xmas-code', mine: 'hhbc-xmas-mine', name: 'hhbc-xmas-name' };
+  const LS = { code: 'hhbc-xmas-code', mine: 'hhbc-xmas-mine', name: 'hhbc-xmas-name', cache: 'hhbc-xmas-cache-v1', about: 'hhbc-xmas-about-seen-v1' };
 
   const state = { data: null, filter: 'All', busy: false };
   const $ = (id) => document.getElementById(id);
@@ -102,6 +102,9 @@
   function renderHeader() {
     const c = state.data.challenge;
     $('sub').textContent = `Erg-equivalent metres · ${fmtShort(c.start)} – ${fmtShort(c.end)} ${c.end.slice(0, 4)}`;
+    $('about-start').textContent = fmtShort(c.start);
+    document.querySelectorAll('.about-start-2').forEach((n) => { n.textContent = fmtShort(c.earliest || c.start); });
+    $('about-end').textContent = fmtShort(c.end);
     const today = todayLondon();
     const chips = [];
     const xmas = today.slice(0, 4) + '-12-25';
@@ -242,7 +245,8 @@
         e.note ? el('div', { class: 'note', text: '“' + e.note + '”' }) : null,
       ),
       el('div', { class: 'pts' }, '+' + km(e.points) + ' km',
-        m[e.id] ? el('button', { type: 'button', class: 'linkish del', onclick: () => removeEntry(e) }, 'Delete') : null),
+        e.pending ? el('span', { class: 'when', text: 'Saving…' })
+          : m[e.id] ? el('button', { type: 'button', class: 'linkish del', onclick: () => removeEntry(e) }, 'Delete') : null),
     )));
   }
 
@@ -319,26 +323,46 @@
       if (!code) { $('f-code-wrap').hidden = false; return fail('Enter the club code.'); }
     }
 
+    // Show the session on the board straight away, then confirm with the sheet in the background.
+    const minutes = Number($('f-minutes').value) || 0;
+    const note = $('f-note').value.trim();
+    const tempId = 'pending-' + Date.now();
+    const squad = (state.data.roster.find((r) => r.name === name) || {}).squad || '';
+    const pending = { id: tempId, pending: true, date, name, squad, activity, amount: Math.round(amount), unit: a.unit, minutes: a.unit === 'min' ? Math.round(amount) : minutes, points: Math.round(amount * a.factor), note, loggedAt: new Date().toISOString() };
+    const typed = { amount: $('f-amount').value, minutes: $('f-minutes').value, note: $('f-note').value };
+    const rankLine = () => { const me = ranked(aggregate().filter((p) => p.points > 0), (p) => p.points).find((p) => p.name === name); return me ? `You're #${me.rank} overall with ${km(me.points)} km.` : ''; };
+    const undo = () => {
+      state.data.entries = state.data.entries.filter((x) => x.id !== tempId);
+      $('f-amount').value = typed.amount; $('f-minutes').value = typed.minutes; $('f-note').value = typed.note;
+      render(); updatePreview();
+    };
+
     state.busy = true;
     $('submit').disabled = true;
-    msg.className = 'form-msg'; msg.textContent = 'Adding…';
+    state.data.entries.push(pending);
+    $('f-amount').value = ''; $('f-minutes').value = ''; $('f-note').value = '';
+    render(); updatePreview();
+    msg.className = 'form-msg ok';
+    msg.textContent = `⏳ Saving ${km(pending.points)} erg km… ${rankLine()}`;
     try {
-      const res = await apiPost({ action: 'add', name, date, activity, amount, minutes: Number($('f-minutes').value) || 0, note: $('f-note').value.trim(), code });
+      const res = await apiPost({ action: 'add', name, date, activity, amount, minutes, note, code });
       if (!res.ok) {
+        undo();
         if (res.badCode) { localStorage.removeItem(LS.code); $('f-code-wrap').hidden = false; }
         return fail(res.error || 'Something went wrong.');
       }
       if (code) localStorage.setItem(LS.code, code);
       localStorage.setItem(LS.name, name);
       const m = mine(); m[res.entry.id] = res.token; saveMine(m);
-      state.data.entries.push({ ...res.entry, loggedAt: new Date().toISOString() });
-      $('f-amount').value = ''; $('f-minutes').value = ''; $('f-note').value = '';
+      state.data.entries = state.data.entries.filter((x) => x.id !== tempId);
+      state.data.entries.push({ ...res.entry, loggedAt: pending.loggedAt });
+      saveCache();
       $('f-code-wrap').hidden = true;
-      render(); updatePreview();
-      const me = ranked(aggregate().filter((p) => p.points > 0), (p) => p.points).find((p) => p.name === name);
+      render();
       msg.className = 'form-msg ok';
-      msg.textContent = `🎉 Added ${km(res.entry.points)} erg km! ${me ? `You're now #${me.rank} overall with ${km(me.points)} km.` : ''}`;
+      msg.textContent = `🎉 Added ${km(res.entry.points)} erg km! ${rankLine()}`;
     } catch (err) {
+      undo();
       fail('Could not reach the leaderboard. Check your connection and try again.');
     } finally {
       state.busy = false;
@@ -354,24 +378,50 @@
       if (!res.ok) { alert(res.error || 'Could not delete'); return; }
       delete m[e.id]; saveMine(m);
       state.data.entries = state.data.entries.filter((x) => x.id !== e.id);
+      saveCache();
       render();
     } catch { alert('Could not reach the leaderboard. Try again.'); }
   }
 
   // ---------- load ----------
+  function saveCache() {
+    if (DEMO || !state.data) return;
+    try {
+      const data = { ...state.data, entries: state.data.entries.filter((e) => !e.pending) };
+      localStorage.setItem(LS.cache, JSON.stringify({ api: API, data }));
+    } catch { /* storage full or blocked: fine */ }
+  }
+  function readCache() {
+    try { const c = JSON.parse(localStorage.getItem(LS.cache) || 'null'); return c && c.api === API && c.data ? c.data : null; } catch { return null; }
+  }
+
   async function load(first) {
     if (first) {
-      $('board').replaceChildren(...Array.from({ length: 5 }, () => el('li', { class: 'skeleton' })));
+      // Show the last copy this phone saw instantly, then refresh from the sheet.
+      const cached = !DEMO && readCache();
+      if (cached) {
+        state.data = cached;
+        setupForm(); render();
+        $('updated').textContent = 'Updating…';
+      } else {
+        $('board').replaceChildren(...Array.from({ length: 5 }, () => el('li', { class: 'skeleton' })));
+      }
     }
+    if (state.busy) return; // don't overwrite a session that's still saving
     try {
-      state.data = await apiGet();
+      const fresh = await apiGet();
+      if (state.busy) return;
+      state.data = fresh;
+      saveCache();
       const b = $('banner');
       if (DEMO) { b.hidden = false; b.className = 'banner'; b.textContent = API ? 'Demo mode: showing made-up data. Nothing you log here is saved.' : 'Demo mode: no Google Sheet is connected yet (set API_URL in config.js). Nothing you log here is saved.'; }
       else b.hidden = true;
       setupForm();
       render();
     } catch (err) {
-      if (!state.data) {
+      if (state.data) {
+        $('updated').textContent = 'Offline: showing the last copy this device saw';
+      } else {
         const b = $('banner');
         b.hidden = false; b.className = 'banner error';
         b.replaceChildren('Couldn’t load the leaderboard. ', el('button', { type: 'button', class: 'linkish', onclick: () => load(true) }, 'Try again'));
@@ -428,7 +478,7 @@
       };
       const roster = Object.entries(names).flatMap(([squad, ns]) => ns.map((name) => ({ name, squad })));
       const acts = window.__HHBC_DEFAULT_ACTIVITIES;
-      const challenge = { title: 'HHBC Christmas Leaderboard', start: '2026-12-17', end: '2027-01-16', earliest: '2026-12-06' };
+      const challenge = { title: 'HHBC Christmas Leaderboard', start: '2026-12-06', end: '2027-01-16', earliest: '2026-12-06' };
       const today = todayLondon();
       const last = today < challenge.end ? today : challenge.end;
       const entries = [];
@@ -470,18 +520,25 @@
     { id: 'swim', label: 'Swim', emoji: '🏊', unit: 'm', factor: 4 },
     { id: 'gym', label: 'Gym / Circuits / HIIT', emoji: '🏋️', unit: 'min', factor: 150 },
     { id: 'mobility', label: 'Yoga / Pilates / Mobility', emoji: '🧘', unit: 'min', factor: 50 },
+    { id: 'ski', label: 'Skiing / Snowboarding', emoji: '⛷️', unit: 'min', factor: 75 },
   ];
 
   // ---------- boot ----------
   $('log-form').addEventListener('submit', submit);
   $('f-activity').addEventListener('change', updateUnit);
   $('f-amount').addEventListener('input', updatePreview);
-  $('refresh').addEventListener('click', () => load(false));
+  $('refresh').addEventListener('click', () => { if (!state.busy) load(false); });
   $('toggle-form').addEventListener('click', (e) => {
     const f = $('log-form'); f.hidden = !f.hidden;
     e.currentTarget.textContent = f.hidden ? 'Show' : 'Hide';
     e.currentTarget.setAttribute('aria-expanded', String(!f.hidden));
   });
+  const about = $('about');
+  $('open-about').addEventListener('click', () => about.showModal());
+  $('close-about').addEventListener('click', () => about.close());
+  about.addEventListener('click', (e) => { if (e.target === about) about.close(); });
+  about.addEventListener('close', () => localStorage.setItem(LS.about, '1'));
+  if (!localStorage.getItem(LS.about) && typeof about.showModal === 'function') about.showModal();
   setupTabs();
   snow();
   load(true);
