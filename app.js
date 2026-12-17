@@ -272,8 +272,10 @@
     const date = $('f-date');
     const today = todayLondon();
     const max = today < d.challenge.end ? today : d.challenge.end;
-    date.removeAttribute('min'); date.max = max; // backdating allowed, no future dates
-    if (!date.value || date.value > max) date.value = max;
+    // Backdating allowed back to challenge.earliest; no future dates.
+    if (d.challenge.earliest) date.min = d.challenge.earliest; else date.removeAttribute('min');
+    date.max = max;
+    if (!date.value || date.value > max || (d.challenge.earliest && date.value < d.challenge.earliest)) date.value = max;
 
     $('f-code-wrap').hidden = !(d.needsCode && !localStorage.getItem(LS.code));
     updateUnit();
@@ -425,7 +427,7 @@
       };
       const roster = Object.entries(names).flatMap(([squad, ns]) => ns.map((name) => ({ name, squad })));
       const acts = window.__HHBC_DEFAULT_ACTIVITIES;
-      const challenge = { title: 'HHBC Christmas Leaderboard', start: '2026-12-17', end: '2027-01-16' };
+      const challenge = { title: 'HHBC Christmas Leaderboard', start: '2026-12-17', end: '2027-01-16', earliest: '2026-12-06' };
       const today = todayLondon();
       const last = today < challenge.end ? today : challenge.end;
       const entries = [];

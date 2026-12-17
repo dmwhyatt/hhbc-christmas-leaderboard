@@ -23,6 +23,7 @@ const CHALLENGE = {
   title: 'HHBC Christmas Leaderboard',
   start: '2026-12-17',
   end: '2027-01-16',
+  earliest: '2026-12-06', // sessions can be backdated to this date, but no earlier
 };
 
 const SQUADS = ['Novice Men', 'Senior Men', 'Novice Women', 'Senior Women'];
@@ -113,7 +114,8 @@ function addEntry_(b) {
   const date = String(b.date || '');
   const today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { ok: false, error: 'Bad date' };
-  // Backdating is allowed (any past date); only future dates and dates after the challenge ends are rejected.
+  // Backdating is allowed back to CHALLENGE.earliest; future dates and dates after the end are rejected.
+  if (date < CHALLENGE.earliest) return { ok: false, error: 'Sessions can only be backdated to ' + CHALLENGE.earliest };
   if (date > CHALLENGE.end) return { ok: false, error: 'The challenge ended on ' + CHALLENGE.end };
   if (date > today) return { ok: false, error: "You can't log training in the future!" };
 
