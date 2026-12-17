@@ -1,13 +1,19 @@
 /**
  * HHBC Christmas Leaderboard: Google Apps Script backend.
  *
- * Paste this into the club sheet via Extensions → Apps Script, run setup()
- * once, then Deploy → New deployment → Web app (Execute as: Me, Who has
- * access: Anyone). Copy the /exec URL into the site's config.js.
+ * Run it as its OWN Apps Script project (script.google.com → New project), so it
+ * can't clash with any script already attached to the club sheet:
+ *   1. Paste the club sheet's URL into SHEET_URL below.
+ *   2. Run setupLeaderboard() once (creates the two tabs, asks for permission).
+ *   3. Deploy → New deployment → Web app (Execute as: Me, Who has access: Anyone).
+ *   4. Copy the /exec URL into the site's config.js.
  *
  * It only ever reads/writes the two tabs named below; nothing else in the
  * spreadsheet is touched.
  */
+
+// Paste the club Google Sheet's URL here (only in your Apps Script copy; don't commit it).
+const SHEET_URL = '';
 
 const ROSTER_TAB = 'Xmas Roster';
 const LOG_TAB = 'Xmas Log';
@@ -37,8 +43,8 @@ const LIMITS = { m: 100000, min: 600 }; // max per single session
 const LOG_HEADERS = ['ID', 'Logged at', 'Date', 'Name', 'Squad', 'Activity', 'Amount', 'Unit', 'Minutes', 'Points (erg m)', 'Note', 'Token'];
 
 /** Run once from the editor: creates the two tabs (if missing) and authorises the script. */
-function setup() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+function setupLeaderboard() {
+  const ss = ss_();
   let roster = ss.getSheetByName(ROSTER_TAB);
   if (!roster) {
     roster = ss.insertSheet(ROSTER_TAB);
@@ -141,7 +147,7 @@ function deleteEntry_(b) {
 }
 
 function readRoster_() {
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(ROSTER_TAB);
+  const sheet = ss_().getSheetByName(ROSTER_TAB);
   if (!sheet || sheet.getLastRow() < 2) return [];
   return sheet.getRange(2, 1, sheet.getLastRow() - 1, 2).getValues()
     .map(r => ({ name: String(r[0]).trim(), squad: String(r[1]).trim() }))
@@ -149,7 +155,7 @@ function readRoster_() {
 }
 
 function readEntries_() {
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(LOG_TAB);
+  const sheet = ss_().getSheetByName(LOG_TAB);
   if (!sheet || sheet.getLastRow() < 2) return [];
   return sheet.getRange(2, 1, sheet.getLastRow() - 1, LOG_HEADERS.length).getValues()
     .filter(r => r[0] && r[3])
@@ -169,9 +175,17 @@ function readEntries_() {
 }
 
 function logSheet_() {
-  let sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(LOG_TAB);
-  if (!sheet) { setup(); sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(LOG_TAB); }
+  let sheet = ss_().getSheetByName(LOG_TAB);
+  if (!sheet) { setupLeaderboard(); sheet = ss_().getSheetByName(LOG_TAB); }
   return sheet;
+}
+
+/** The club sheet: opened by URL in a standalone project, or the bound sheet if pasted into one. */
+function ss_() {
+  if (SHEET_URL) return SpreadsheetApp.openByUrl(SHEET_URL);
+  const active = SpreadsheetApp.getActiveSpreadsheet();
+  if (!active) throw new Error('Set SHEET_URL at the top of the script to the club sheet URL');
+  return active;
 }
 
 /** Optional: set a Script Property CLUB_CODE (Project Settings → Script properties) to require a code. */

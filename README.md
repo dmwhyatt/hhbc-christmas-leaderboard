@@ -14,22 +14,24 @@ A festive training leaderboard for Hughes Hall Boat Club. Rowers log water, erg,
 The challenge runs **17 Dec 2026 to 16 Jan 2027**. The site shows an individual leaderboard (filterable by squad), a squad table ranked by average per rower, fun awards (Elf of the day, Erg monster, Christmas Day heroes…) and a feed of recent sessions.
 
 - **Site:** static HTML/CSS/JS, hosted on GitHub Pages.
-- **Data:** two tabs in the club Google Sheet (`Xmas Roster`, `Xmas Log`), read and written by a small Apps Script web app (`apps-script/Code.gs`). It touches no other tab.
+- **Data:** two tabs in the club Google Sheet (`Xmas Roster`, `Xmas Log`), read and written by a small standalone Apps Script web app (`apps-script/Code.gs`). It touches no other tab and is separate from any script already on the sheet.
 
 Open the site with no sheet connected (or add `?demo` to the URL) to see it with made-up data.
 
 ## Setup (about 10 minutes, once)
 
-### 1. Add the script to the club sheet
-1. Open the club sheet → **Extensions → Apps Script**.
-2. Delete what's in `Code.gs` and paste in the contents of [`apps-script/Code.gs`](apps-script/Code.gs). Save.
-3. In the function dropdown at the top, choose **`setup`** and click **Run**. Approve the permissions prompt (Advanced → Go to project). This creates the `Xmas Roster` and `Xmas Log` tabs.
+### 1. Create the script (as its own project)
+The club sheet may already have a script attached, so this runs as a **separate** Apps Script project and can't clash with it.
+1. Go to [script.google.com](https://script.google.com) → **New project**. Rename it "HHBC Christmas Leaderboard".
+2. Replace everything in `Code.gs` with the contents of [`apps-script/Code.gs`](apps-script/Code.gs).
+3. Paste the club sheet's URL between the quotes on the `const SHEET_URL = '';` line. Save.
+4. In the function dropdown at the top, choose **`setupLeaderboard`** and click **Run**. Approve the permissions prompt (Advanced → Go to project). This creates the `Xmas Roster` and `Xmas Log` tabs in the club sheet. You need edit access to the sheet.
 
 ### 2. Fill the roster
 In the `Xmas Roster` tab, put names in column A and squads in column B (one of `Novice Men`, `Senior Men`, `Novice Women`, `Senior Women`; there's a dropdown). Rows without a valid squad are ignored, so you can leave someone's squad blank until it's confirmed. Add or remove people any time: the site picks up changes on the next refresh.
 
 ### 3. (Optional) Set a club code
-To stop strangers posting, set a code that rowers type once: in Apps Script go to **Project Settings (⚙️) → Script properties → Add property**, name `CLUB_CODE`, value e.g. `merrychristmas`. Share it in the club group chat.
+To stop strangers posting, set a code that rowers type once: in the leaderboard's Apps Script project go to **Project Settings (⚙️) → Script properties → Add property**, name `CLUB_CODE`, value e.g. `merrychristmas`. Share it in the club group chat.
 
 ### 4. Deploy the web app
 1. **Deploy → New deployment → ⚙️ Select type → Web app**.
