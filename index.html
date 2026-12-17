@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HHBC Christmas Leaderboard</title>
+  <meta name="description" content="Log your winter training and climb the HHBC Christmas leaderboard.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎄</text></svg>">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <canvas id="snow" aria-hidden="true"></canvas>
+
+  <header class="hero">
+    <div class="wrap">
+      <p class="eyebrow">Hughes Hall Boat Club</p>
+      <h1>Christmas Leaderboard <span aria-hidden="true">🎄</span></h1>
+      <p class="sub" id="sub">Erg-equivalent metres · loading…</p>
+      <div class="chips" id="countdown"></div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div id="banner" class="banner" hidden></div>
+
+    <section class="tiles" id="tiles" aria-label="Club totals"></section>
+
+    <section class="card log-card" id="log">
+      <div class="card-head">
+        <h2>Log a session</h2>
+        <button type="button" class="btn ghost small" id="toggle-form" aria-expanded="true" aria-controls="log-form">Hide</button>
+      </div>
+      <form id="log-form" novalidate>
+        <div class="grid">
+          <label class="field span2">
+            <span>Your name</span>
+            <select id="f-name" required><option value="">Loading roster…</option></select>
+          </label>
+          <label class="field">
+            <span>Date</span>
+            <input type="date" id="f-date" required>
+          </label>
+          <label class="field">
+            <span>Activity</span>
+            <select id="f-activity" required></select>
+          </label>
+          <label class="field">
+            <span id="f-amount-label">Distance (metres)</span>
+            <input type="number" id="f-amount" inputmode="numeric" min="1" step="1" required placeholder="e.g. 10000">
+          </label>
+          <label class="field" id="f-minutes-wrap">
+            <span>Time (minutes, optional)</span>
+            <input type="number" id="f-minutes" inputmode="numeric" min="0" max="600" step="1" placeholder="e.g. 45">
+          </label>
+          <label class="field span2">
+            <span>Note (optional)</span>
+            <input type="text" id="f-note" maxlength="140" placeholder="e.g. 3×20' UT2 in a Santa hat">
+          </label>
+          <label class="field span2" id="f-code-wrap" hidden>
+            <span>Club code <small>(ask your captain, it's only asked once)</small></span>
+            <input type="text" id="f-code" autocomplete="off">
+          </label>
+        </div>
+        <div class="form-foot">
+          <p class="preview" id="preview" aria-live="polite"></p>
+          <button type="submit" class="btn primary" id="submit">Add to leaderboard</button>
+        </div>
+        <p class="form-msg" id="form-msg" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+
+    <section class="card">
+      <div class="tabs" role="tablist" aria-label="Leaderboards">
+        <button role="tab" class="tab" aria-selected="true" data-tab="individual">Individuals</button>
+        <button role="tab" class="tab" aria-selected="false" data-tab="squads">Squads</button>
+        <button role="tab" class="tab" aria-selected="false" data-tab="highlights">Highlights</button>
+        <button role="tab" class="tab" aria-selected="false" data-tab="recent">Recent</button>
+      </div>
+
+      <div class="panel" data-panel="individual">
+        <div class="filters" id="squad-filter" role="group" aria-label="Filter by squad"></div>
+        <ol class="board" id="board"></ol>
+      </div>
+      <div class="panel" data-panel="squads" hidden>
+        <p class="hint">Squads are ranked by average erg km per rower on the roster, so bigger squads don't win just by size. Squad totals are shown too.</p>
+        <ol class="board" id="squad-board"></ol>
+      </div>
+      <div class="panel" data-panel="highlights" hidden>
+        <div class="awards" id="awards"></div>
+      </div>
+      <div class="panel" data-panel="recent" hidden>
+        <ul class="feed" id="feed"></ul>
+      </div>
+    </section>
+
+    <section class="card scoring">
+      <h2>How scoring works</h2>
+      <p>Everything converts to <strong>erg-equivalent metres</strong>, using the club's usual UT2 conversion (running ×2, cycling ÷2).</p>
+      <table>
+        <thead><tr><th>Activity</th><th>Counts as</th></tr></thead>
+        <tbody id="rates"></tbody>
+      </table>
+      <p class="small">Got something wrong? Delete it from <em>Recent</em> on the device you logged it on, or ask a captain to fix it in the club sheet.</p>
+    </section>
+  </main>
+
+  <footer class="wrap foot">
+    <p>Merry Christmas from HHBC 🎅 · <span id="updated"></span> · <button type="button" class="linkish" id="refresh">Refresh</button></p>
+  </footer>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
